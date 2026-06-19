@@ -4,9 +4,8 @@
 
 1. Аккаунт на [render.com](https://render.com) (бесплатный план подходит)
 2. Telegram Bot Token — получить у [@BotFather](https://t.me/BotFather)
-3. Anthropic API Key — получить на [console.anthropic.com](https://console.anthropic.com)
-4. OpenAI API Key — получить на [platform.openai.com](https://platform.openai.com) (для голосовых сообщений)
-5. Репозиторий загружен на GitHub
+3. OpenAI API Key — получить на [platform.openai.com](https://platform.openai.com)
+4. Репозиторий загружен на GitHub
 
 ---
 
@@ -29,8 +28,8 @@
 | Переменная           | Значение                                            |
 |---------------------|-----------------------------------------------------|
 | `TELEGRAM_BOT_TOKEN`| Токен от BotFather                                  |
-| `ANTHROPIC_API_KEY` | Ключ Anthropic API                                  |
 | `OPENAI_API_KEY`    | Ключ OpenAI API                                     |
+| `OPENAI_MODEL`      | Модель OpenAI (по умолчанию `gpt-5.4-mini`)         |
 | `WEBHOOK_URL`       | URL твоего сервиса (см. шаг 3)                      |
 
 > `DATABASE_URL` заполнится автоматически из базы данных.
@@ -87,8 +86,8 @@ NODE_ENV=production
 PORT=10000
 DATABASE_URL=<Internal Connection String из шага 1>
 TELEGRAM_BOT_TOKEN=<от BotFather>
-ANTHROPIC_API_KEY=<ключ Anthropic>
 OPENAI_API_KEY=<ключ OpenAI>
+OPENAI_MODEL=gpt-5.4-mini
 WEBHOOK_URL=<URL сервиса, после первого деплоя>
 LOG_LEVEL=info
 ```

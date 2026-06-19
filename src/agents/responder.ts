@@ -1,4 +1,4 @@
-import { createMessage, CLAUDE_MODEL } from "../utils/anthropic.js";
+import { createMessage, OPENAI_MODEL } from "../utils/openai.js";
 
 function getResponderPrompt(ru: boolean): string {
   return `You are Finstein, a smart family finance assistant on Telegram.
@@ -64,7 +64,7 @@ export async function respondToQuery(
   todayLabel?: string,
 ): Promise<string> {
   const response = await createMessage({
-    model: CLAUDE_MODEL,
+    model: OPENAI_MODEL,
     max_tokens: 512,
     system: getResponderPrompt(ru),
     messages: [

@@ -1,4 +1,4 @@
-import { createMessage, CLAUDE_MODEL } from "../utils/anthropic.js";
+import { createMessage, OPENAI_MODEL } from "../utils/openai.js";
 import { SAVINGS_PROJECTION_SYSTEM_PROMPT } from "../utils/prompts.js";
 
 export interface SavingsProjectionInput {
@@ -15,7 +15,7 @@ export interface SavingsProjectionInput {
 
 export async function generateSavingsProjection(input: SavingsProjectionInput): Promise<string> {
   const response = await createMessage({
-    model: CLAUDE_MODEL,
+    model: OPENAI_MODEL,
     max_tokens: 400,
     system: SAVINGS_PROJECTION_SYSTEM_PROMPT,
     messages: [{ role: "user", content: JSON.stringify(input, null, 2) }],

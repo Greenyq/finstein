@@ -85,7 +85,7 @@
 Остаток недели: впереди ещё ничего не запланировано — хорошая неделя чтобы выдохнуть.
 ```
 
-**AI Reasoning (Claude system prompt drives this):**
+**AI Reasoning (OpenAI system prompt drives this):**
 ```
 You are Finstein — a warm, personal financial friend for Russian-speaking immigrants.
 Every Sunday you send a SHORT weekly pulse. Rules:
