@@ -4,7 +4,7 @@ An AI-assisted personal finance Telegram bot for helping families understand spe
 
 ## Overview
 
-Finstein is a TypeScript Telegram bot built with `grammy`, Prisma, and AI model SDKs. The project is aimed at turning day-to-day finance data into conversational insights and lightweight recommendations.
+Finstein is a TypeScript Telegram bot built with `grammy`, Prisma, and the OpenAI SDK. The project is aimed at turning day-to-day finance data into conversational insights and lightweight recommendations.
 
 The repository is structured as a backend bot application rather than a web UI. It includes database tooling, TypeScript build scripts, and tests.
 
@@ -25,7 +25,6 @@ The repository is structured as a backend bot application rather than a web UI. 
 - grammy
 - Prisma
 - OpenAI SDK
-- Anthropic SDK
 - Vitest
 
 ## Getting Started
@@ -70,7 +69,7 @@ npm test
 
 ## Configuration
 
-This project expects environment variables for the Telegram bot, database, and AI providers. Keep real tokens in a local `.env` file and do not commit secrets.
+This project expects environment variables for the Telegram bot, database, and OpenAI. Keep real tokens in a local `.env` file and do not commit secrets.
 
 Typical configuration includes:
 
@@ -78,7 +77,7 @@ Typical configuration includes:
 DATABASE_URL=
 TELEGRAM_BOT_TOKEN=
 OPENAI_API_KEY=
-ANTHROPIC_API_KEY=
+OPENAI_MODEL=gpt-5.4-mini
 ```
 
 ## Status

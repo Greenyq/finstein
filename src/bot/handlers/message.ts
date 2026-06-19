@@ -15,8 +15,7 @@ import { getFixedExpenses } from "../../services/budget.js";
 import { getPendingEdit, processPendingEdit } from "./transaction.js";
 import type { Lang } from "../../locales/index.js";
 import { t, detectLang } from "../../locales/index.js";
-import { formatApiError } from "../../utils/anthropic.js";
-import Anthropic from "@anthropic-ai/sdk";
+import { formatApiError, getApiStatus } from "../../utils/openai.js";
 import { backfillMonthlyRecurring } from "../../services/scheduler.js";
 import { prisma } from "../../db/prisma.js";
 
@@ -299,7 +298,7 @@ export async function handleTextMessage(ctx: AuthContext, textOverride?: string)
       await ctx.reply(reply, { parse_mode: "Markdown" });
     }
   } catch (error) {
-    const isOverloaded = error instanceof Anthropic.APIError && error.status === 529;
+    const isOverloaded = [429, 500, 502, 503, 504].includes(getApiStatus(error) ?? 0);
     if (isOverloaded) {
       await ctx.reply(t("msg.overloaded", lang)());
       return;

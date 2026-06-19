@@ -28,7 +28,7 @@ import { handlePhotoMessage } from "./handlers/photo.js";
 import { handleDocumentMessage, handleFileImportConfirm, handleFileImportReplace, handleFileImportCancel, handleSheetToggle, handleSheetImportGo, setDocumentBotInstance } from "./handlers/document.js";
 import { handleTxDeleteCallback, handleTxRestoreCallback, handleTxEditCallback, handleTxEditFieldCallback, handleTxEditCancelCallback } from "./handlers/transaction.js";
 import { startScheduler } from "../services/scheduler.js";
-import { formatApiError } from "../utils/anthropic.js";
+import { formatApiError } from "../utils/openai.js";
 
 const env = getEnv();
 

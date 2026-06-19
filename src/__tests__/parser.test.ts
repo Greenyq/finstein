@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // Mock env before importing parser
 vi.mock("../utils/env.js", () => ({
   getEnv: () => ({
-    ANTHROPIC_API_KEY: "test-key",
     TELEGRAM_BOT_TOKEN: "test-token",
     OPENAI_API_KEY: "test-key",
     DATABASE_URL: "file:./test.db",
@@ -12,11 +11,10 @@ vi.mock("../utils/env.js", () => ({
   }),
 }));
 
-// Mock Anthropic SDK
 const mockCreate = vi.fn();
-vi.mock("@anthropic-ai/sdk", () => ({
+vi.mock("openai", () => ({
   default: class {
-    messages = { create: mockCreate };
+    responses = { create: mockCreate };
   },
 }));
 
@@ -38,9 +36,7 @@ describe("Parser Agent", () => {
       confidence: 0.95,
     };
 
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: JSON.stringify(mockResponse) }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: JSON.stringify(mockResponse) });
 
     const result = await parseMessage("spent 45 on groceries");
     expect(result.type).toBe("expense");
@@ -59,9 +55,7 @@ describe("Parser Agent", () => {
       confidence: 0.98,
     };
 
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: JSON.stringify(mockResponse) }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: JSON.stringify(mockResponse) });
 
     const result = await parseMessage("got paycheck 2180");
     expect(result.type).toBe("income");
@@ -75,9 +69,7 @@ describe("Parser Agent", () => {
       rawMessage: "what's the weather",
     };
 
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: JSON.stringify(mockResponse) }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: JSON.stringify(mockResponse) });
 
     const result = await parseMessage("what's the weather");
     expect(result.type).toBe("unknown");
@@ -95,9 +87,7 @@ describe("Parser Agent", () => {
       confidence: 0.5,
     };
 
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: JSON.stringify(mockResponse) }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: JSON.stringify(mockResponse) });
 
     const result = await parseMessage("ресторан 35 баксов");
     expect(result.type).toBe("expense");
@@ -105,9 +95,7 @@ describe("Parser Agent", () => {
   });
 
   it("should handle empty API response gracefully", async () => {
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: "" }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: "" });
 
     const result = await parseMessage("test");
     expect(result.type).toBe("unknown");

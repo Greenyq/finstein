@@ -1,4 +1,4 @@
-import { createMessage, CLAUDE_MODEL } from "../utils/anthropic.js";
+import { createMessage, OPENAI_MODEL } from "../utils/openai.js";
 import { WEEKLY_PULSE_SYSTEM_PROMPT } from "../utils/prompts.js";
 
 export interface WeeklyPulseInput {
@@ -33,7 +33,7 @@ export interface WeeklyPulseInput {
 
 export async function generateWeeklyPulse(input: WeeklyPulseInput): Promise<string> {
   const response = await createMessage({
-    model: CLAUDE_MODEL,
+    model: OPENAI_MODEL,
     max_tokens: 600,
     system: WEEKLY_PULSE_SYSTEM_PROMPT,
     messages: [{ role: "user", content: JSON.stringify(input, null, 2) }],

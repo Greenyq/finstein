@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("../utils/env.js", () => ({
   getEnv: () => ({
-    ANTHROPIC_API_KEY: "test-key",
     TELEGRAM_BOT_TOKEN: "test-token",
     OPENAI_API_KEY: "test-key",
     DATABASE_URL: "file:./test.db",
@@ -12,9 +11,9 @@ vi.mock("../utils/env.js", () => ({
 }));
 
 const mockCreate = vi.fn();
-vi.mock("@anthropic-ai/sdk", () => ({
+vi.mock("openai", () => ({
   default: class {
-    messages = { create: mockCreate };
+    responses = { create: mockCreate };
   },
 }));
 
@@ -56,9 +55,7 @@ describe("Advisor Agent", () => {
       "• Consider a TFSA contribution with the surplus\n\n" +
       "This week: Skip eating out and cook at home.";
 
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: adviceText }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: adviceText });
 
     const result = await generateAdvice(sampleAnalysis);
     expect(result).toContain("$1,300");
@@ -67,23 +64,19 @@ describe("Advisor Agent", () => {
   });
 
   it("should throw on empty response", async () => {
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: "" }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: "" });
 
     await expect(generateAdvice(sampleAnalysis)).rejects.toThrow("Advisor returned empty response");
   });
 
-  it("should use sonnet model", async () => {
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: "Some advice" }],
-    });
+  it("should use the OpenAI model", async () => {
+    mockCreate.mockResolvedValueOnce({ output_text: "Some advice" });
 
     await generateAdvice(sampleAnalysis);
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: "claude-sonnet-4-20250514",
+        model: "gpt-5.4-mini",
       })
     );
   });

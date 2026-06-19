@@ -1,4 +1,4 @@
-import { createMessage, CLAUDE_MODEL } from "../utils/anthropic.js";
+import { createMessage, OPENAI_MODEL } from "../utils/openai.js";
 import { MILESTONE_CELEBRATION_SYSTEM_PROMPT } from "../utils/prompts.js";
 
 export type MilestoneKey =
@@ -21,7 +21,7 @@ export interface MilestoneInput {
 
 export async function generateMilestoneCelebration(input: MilestoneInput): Promise<string> {
   const response = await createMessage({
-    model: CLAUDE_MODEL,
+    model: OPENAI_MODEL,
     max_tokens: 300,
     system: MILESTONE_CELEBRATION_SYSTEM_PROMPT,
     messages: [{ role: "user", content: JSON.stringify(input, null, 2) }],

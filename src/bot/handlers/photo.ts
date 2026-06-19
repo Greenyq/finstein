@@ -1,7 +1,6 @@
 import { InlineKeyboard } from "grammy";
 import type { AuthContext } from "../middleware/auth.js";
-import Anthropic from "@anthropic-ai/sdk";
-import { createMessage, formatApiError, CLAUDE_MODEL } from "../../utils/anthropic.js";
+import { createMessage, formatApiError, getApiStatus, OPENAI_MODEL } from "../../utils/openai.js";
 import { createTransaction } from "../../services/transaction.js";
 import { formatCurrency, getTodayStringInTimezone } from "../../utils/formatting.js";
 import { clearReportCache } from "../commands/report.js";
@@ -26,7 +25,7 @@ async function parseReceiptImage(
   today: string
 ): Promise<ReceiptParseResult> {
   const response = await createMessage({
-    model: CLAUDE_MODEL,
+    model: OPENAI_MODEL,
     max_tokens: 512,
     messages: [
       {
@@ -188,7 +187,7 @@ export async function handlePhotoMessage(ctx: AuthContext): Promise<void> {
 
     await ctx.reply(reply, { parse_mode: "Markdown", reply_markup: keyboard });
   } catch (error) {
-    const isOverloaded = error instanceof Anthropic.APIError && error.status === 529;
+    const isOverloaded = [429, 500, 502, 503, 504].includes(getApiStatus(error) ?? 0);
     if (isOverloaded) {
       await ctx.reply(t("msg.overloaded", lang)());
       return;

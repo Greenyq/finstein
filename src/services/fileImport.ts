@@ -1,6 +1,5 @@
 import * as XLSX from "xlsx";
-import Anthropic from "@anthropic-ai/sdk";
-import { createMessage, CLAUDE_MODEL } from "../utils/anthropic.js";
+import { createMessage, getApiStatus, OPENAI_MODEL } from "../utils/openai.js";
 import { getAllCategories } from "../utils/categories.js";
 
 interface ParsedRow {
@@ -88,7 +87,7 @@ export async function extractTransactionsFromSheets(
     let response;
     try {
       response = await createMessage({
-        model: CLAUDE_MODEL,
+        model: OPENAI_MODEL,
         max_tokens: 4096,
         system: `You are a financial data parser. Extract ALL individual transactions from spreadsheet data.
 
@@ -121,13 +120,13 @@ Rules:
       });
     } catch (err: unknown) {
       // Rate limit — wait 60s and retry once with a leaner prompt
-      const isRateLimit = err instanceof Anthropic.APIError && err.status === 429;
+      const isRateLimit = getApiStatus(err) === 429;
       if (isRateLimit) {
         console.log(`Rate limited on sheet "${sheet.sheetName}", waiting 60s...`);
         await new Promise((r) => setTimeout(r, 60_000));
         try {
           response = await createMessage({
-            model: CLAUDE_MODEL,
+            model: OPENAI_MODEL,
             max_tokens: 4096,
             system: `You are a financial data parser. Extract ALL individual transactions from CSV spreadsheet data.
 

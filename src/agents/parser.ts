@@ -1,4 +1,4 @@
-import { createMessage, CLAUDE_MODEL } from "../utils/anthropic.js";
+import { createMessage, OPENAI_MODEL } from "../utils/openai.js";
 import { getParserSystemPrompt } from "../utils/prompts.js";
 import { getTodayStringInTimezone } from "../utils/formatting.js";
 
@@ -66,7 +66,7 @@ export async function parseMessage(message: string, existingAccounts?: string[],
   const today = getTodayStringInTimezone(timezone, messageDate);
 
   const response = await createMessage({
-    model: CLAUDE_MODEL,
+    model: OPENAI_MODEL,
     max_tokens: 512,
     system: getParserSystemPrompt(today, existingAccounts),
     messages: [{ role: "user", content: message }],

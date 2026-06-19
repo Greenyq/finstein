@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("../utils/env.js", () => ({
   getEnv: () => ({
-    ANTHROPIC_API_KEY: "test-key",
     TELEGRAM_BOT_TOKEN: "test-token",
     OPENAI_API_KEY: "test-key",
     DATABASE_URL: "file:./test.db",
@@ -12,9 +11,9 @@ vi.mock("../utils/env.js", () => ({
 }));
 
 const mockCreate = vi.fn();
-vi.mock("@anthropic-ai/sdk", () => ({
+vi.mock("openai", () => ({
   default: class {
-    messages = { create: mockCreate };
+    responses = { create: mockCreate };
   },
 }));
 
@@ -80,9 +79,7 @@ describe("Analyzer Agent", () => {
       },
     };
 
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: JSON.stringify(mockAnalysis) }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: JSON.stringify(mockAnalysis) });
 
     const result = await analyzeFinances(sampleInput);
     expect(result.healthScore).toBe(72);
@@ -93,14 +90,12 @@ describe("Analyzer Agent", () => {
   });
 
   it("should throw on invalid response", async () => {
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: "invalid response" }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: "invalid response" });
 
     await expect(analyzeFinances(sampleInput)).rejects.toThrow("Analyzer returned invalid response");
   });
 
-  it("should call Claude with sonnet model", async () => {
+  it("should call OpenAI with the configured model", async () => {
     const mockAnalysis: AnalysisResult = {
       healthScore: 80,
       monthlyBalance: 1300,
@@ -115,15 +110,13 @@ describe("Analyzer Agent", () => {
       },
     };
 
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: "text", text: JSON.stringify(mockAnalysis) }],
-    });
+    mockCreate.mockResolvedValueOnce({ output_text: JSON.stringify(mockAnalysis) });
 
     await analyzeFinances(sampleInput);
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: "claude-sonnet-4-20250514",
+        model: "gpt-5.4-mini",
       })
     );
   });

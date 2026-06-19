@@ -1,4 +1,4 @@
-import { createMessage, CLAUDE_MODEL } from "../utils/anthropic.js";
+import { createMessage, OPENAI_MODEL } from "../utils/openai.js";
 import { ANALYZER_SYSTEM_PROMPT } from "../utils/prompts.js";
 import type { MonthSummary } from "../services/budget.js";
 
@@ -36,7 +36,7 @@ interface AnalyzerInput {
 
 export async function analyzeFinances(input: AnalyzerInput): Promise<AnalysisResult> {
   const response = await createMessage({
-    model: CLAUDE_MODEL,
+    model: OPENAI_MODEL,
     max_tokens: 1024,
     system: ANALYZER_SYSTEM_PROMPT,
     messages: [
