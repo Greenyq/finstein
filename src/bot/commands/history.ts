@@ -4,11 +4,13 @@ import { getRecentTransactions } from "../../services/transaction.js";
 import { formatCurrency } from "../../utils/formatting.js";
 import type { Lang } from "../../locales/index.js";
 import { t } from "../../locales/index.js";
+import { getFamilyMemberIds } from "../../services/family.js";
 
 export async function historyCommand(ctx: AuthContext): Promise<void> {
   const lang = (ctx.dbUser.language || "ru") as Lang;
   const ru = lang === "ru";
-  const transactions = await getRecentTransactions(ctx.dbUser.id, 10);
+  const memberIds = await getFamilyMemberIds(ctx.dbUser.id);
+  const transactions = await getRecentTransactions(memberIds, 10);
 
   if (transactions.length === 0) {
     await ctx.reply(t("history.empty", lang)(), { parse_mode: "Markdown" });

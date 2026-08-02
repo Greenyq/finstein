@@ -5,6 +5,7 @@ import { generateAdvice } from "../../agents/advisor.js";
 import { getFamilyMemberIds } from "../../services/family.js";
 import type { Lang } from "../../locales/index.js";
 import { t } from "../../locales/index.js";
+import { enforceCurrency } from "../../utils/currency.js";
 
 const reportCache = new Map<string, { advice: string; cachedAt: number }>();
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
@@ -45,9 +46,10 @@ export async function reportCommand(ctx: AuthContext): Promise<void> {
         category: e.category,
       })),
       monthlyIncome: ctx.dbUser.monthlyIncome,
+      currency: ctx.dbUser.currency,
     });
 
-    const advice = await generateAdvice(analysis, lang);
+    const advice = enforceCurrency(await generateAdvice(analysis, lang, ctx.dbUser.currency), ctx.dbUser.currency);
 
     // Cache result
     reportCache.set(cacheKey, { advice, cachedAt: Date.now() });

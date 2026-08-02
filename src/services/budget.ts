@@ -1,5 +1,5 @@
 import { prisma } from "../db/prisma.js";
-import { getMonthlyTransactions, getLastMonthTransactions } from "./transaction.js";
+import { getMonthlyTransactions } from "./transaction.js";
 import { findCategoryGroup } from "../utils/categories.js";
 import { getMonthRange } from "../utils/formatting.js";
 
@@ -36,8 +36,8 @@ export async function getMonthSummary(userId: string | string[], date?: Date): P
       else if (group === "needs") totalNeeds += t.amount;
       else if (group === "wants") totalWants += t.amount;
       else if (group === "savings") totalSavings += t.amount;
+      categoryMap.set(t.category, (categoryMap.get(t.category) ?? 0) + t.amount);
     }
-    categoryMap.set(t.category, (categoryMap.get(t.category) ?? 0) + t.amount);
   }
 
   const categoryBreakdown = Array.from(categoryMap.entries())
@@ -61,22 +61,11 @@ export async function getMonthSummary(userId: string | string[], date?: Date): P
   };
 }
 
-export async function getComparisonData(userId: string | string[]) {
-  const currentMonth = await getMonthSummary(userId);
-  const lastMonthTransactions = await getLastMonthTransactions(userId);
-
-  let lastMonthIncome = 0;
-  let lastMonthExpenses = 0;
-  const lastMonthCategories = new Map<string, number>();
-
-  for (const t of lastMonthTransactions) {
-    if (t.type === "income") {
-      lastMonthIncome += t.amount;
-    } else {
-      lastMonthExpenses += t.amount;
-      lastMonthCategories.set(t.category, (lastMonthCategories.get(t.category) ?? 0) + t.amount);
-    }
-  }
+export async function getComparisonData(userId: string | string[], month = new Date()) {
+  const currentMonth = await getMonthSummary(userId, month);
+  const previousMonthDate = new Date(month.getFullYear(), month.getMonth() - 1, 1);
+  const previousMonth = await getMonthSummary(userId, previousMonthDate);
+  const lastMonthCategories = new Map(previousMonth.categoryBreakdown.map((c) => [c.category, c.amount]));
 
   const trends = currentMonth.categoryBreakdown.map((cat) => {
     const lastAmount = lastMonthCategories.get(cat.category) ?? 0;
@@ -89,9 +78,9 @@ export async function getComparisonData(userId: string | string[]) {
   return {
     currentMonth,
     lastMonth: {
-      totalIncome: lastMonthIncome,
-      totalExpenses: lastMonthExpenses,
-      balance: lastMonthIncome - lastMonthExpenses,
+      totalIncome: previousMonth.totalIncome,
+      totalExpenses: previousMonth.totalExpenses,
+      balance: previousMonth.balance,
     },
     trends,
   };

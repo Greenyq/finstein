@@ -5,6 +5,7 @@ import { createTransaction } from "../../services/transaction.js";
 import { formatCurrency, getTodayStringInTimezone } from "../../utils/formatting.js";
 import { clearReportCache } from "../commands/report.js";
 import { checkBudgetLimits } from "../commands/limit.js";
+import { notifyFamilyActivity } from "../../services/familyActivity.js";
 import type { Lang } from "../../locales/index.js";
 import { t } from "../../locales/index.js";
 import { CATEGORIES } from "../../utils/categories.js";
@@ -161,6 +162,13 @@ export async function handlePhotoMessage(ctx: AuthContext): Promise<void> {
     });
 
     clearReportCache(ctx.dbUser.id);
+    void notifyFamilyActivity(ctx.api, ctx.dbUser, {
+      action: "added",
+      type: tx.type,
+      amount: tx.amount,
+      category: tx.category,
+      description: tx.description,
+    });
 
     const formattedDate = txDate.toLocaleDateString(
       ru ? "ru-RU" : "en-CA",

@@ -2,6 +2,7 @@ import type { AuthContext } from "../middleware/auth.js";
 import { parseFileToSheets, extractTransactionsFromSheets, getSheetPreview, type FileTransaction, type SheetData } from "../../services/fileImport.js";
 import { createTransaction, countFileImportsByMonth, deleteFileImportsByMonth } from "../../services/transaction.js";
 import { clearReportCache } from "../commands/report.js";
+import { notifyFamilyActivity } from "../../services/familyActivity.js";
 import { formatCurrency, getMonthRange } from "../../utils/formatting.js";
 import { InlineKeyboard } from "grammy";
 import type { Bot } from "grammy";
@@ -390,6 +391,7 @@ export async function handleFileImportConfirm(ctx: AuthContext): Promise<void> {
   }
 
   clearReportCache(ctx.dbUser.id);
+  void notifyFamilyActivity(ctx.api, ctx.dbUser, { action: "imported", count: saved, income: totalIncome, expenses: totalExpense });
 
   let reply = `✅ *Imported ${saved} transactions!*\n`;
   if (skipped > 0) reply += `(${skipped} skipped)\n`;
@@ -450,6 +452,7 @@ export async function handleFileImportReplace(ctx: AuthContext): Promise<void> {
   }
 
   clearReportCache(ctx.dbUser.id);
+  void notifyFamilyActivity(ctx.api, ctx.dbUser, { action: "imported", count: saved, income: totalIncome, expenses: totalExpense });
 
   let reply = `🔄 *Replaced ${deleted} old → imported ${saved} new transactions!*\n`;
   if (skipped > 0) reply += `(${skipped} skipped)\n`;

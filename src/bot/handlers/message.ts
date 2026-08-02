@@ -2,7 +2,7 @@ import { InlineKeyboard } from "grammy";
 import type { AuthContext } from "../middleware/auth.js";
 import { parseMessage } from "../../agents/parser.js";
 import type { ParsedQuery, SingleParserResult } from "../../agents/parser.js";
-import { createTransaction, getMonthlyTransactions, getLastMonthTransactions, getLastNMonthsTransactions, getTodayTransactions, getYesterdayTransactions, getRecentTransactions, softDeleteTransaction, updateTransaction } from "../../services/transaction.js";
+import { createTransaction, getMonthlyTransactions, getLastMonthTransactions, getLastNMonthsTransactions, getTodayTransactions, getYesterdayTransactions, getRecentTransactions, getAllTransactions, getTransactionsInRange, softDeleteTransaction, updateTransaction } from "../../services/transaction.js";
 import { formatCurrency, getTodayStringInTimezone } from "../../utils/formatting.js";
 import { handleSetupMessage } from "../commands/setup.js";
 import { clearReportCache } from "../commands/report.js";
@@ -18,6 +18,9 @@ import { t, detectLang } from "../../locales/index.js";
 import { formatApiError, getApiStatus } from "../../utils/openai.js";
 import { backfillMonthlyRecurring } from "../../services/scheduler.js";
 import { prisma } from "../../db/prisma.js";
+import { summarizeTransactionsByMonth } from "../../utils/monthlyAnalytics.js";
+import { looksLikeAllHistoryQuery } from "../../utils/queryScope.js";
+import { notifyFamilyActivity } from "../../services/familyActivity.js";
 
 /**
  * Show recent transactions with edit/delete buttons (reusable mini-history).
@@ -193,6 +196,14 @@ export async function handleTextMessage(ctx: AuthContext, textOverride?: string)
     const today = getTodayStringInTimezone(timezone, messageDate);
     const result = await parseMessage(text, accountNames.length > 0 ? accountNames : undefined, timezone, messageDate);
 
+    // Do not let an AI parser accidentally collapse an all-history comparison to the current month.
+    if (result.type === "query" && looksLikeAllHistoryQuery(text)) {
+      result.period = "all";
+      result.months = undefined;
+      result.dateFrom = undefined;
+      result.dateTo = undefined;
+    }
+
     // Handle compound (multi-action) messages
     if (result.type === "compound") {
       const replies: string[] = [];
@@ -214,6 +225,7 @@ export async function handleTextMessage(ctx: AuthContext, textOverride?: string)
           const tx = await findTransactionByTarget(queryIds, fallbackResult.target);
           if (tx) {
             await updateTransaction(tx.id, { amount: fallbackResult.newAmount });
+            void notifyFamilyActivity(ctx.api, ctx.dbUser, { action: "updated", type: tx.type, amount: fallbackResult.newAmount, category: tx.category, description: tx.description });
             clearReportCache(ctx.dbUser.id);
             const sign = tx.type === "income" ? "+" : "-";
             const msg = ru
@@ -226,6 +238,7 @@ export async function handleTextMessage(ctx: AuthContext, textOverride?: string)
           const tx = await findTransactionByTarget(queryIds, fallbackResult.target);
           if (tx) {
             await softDeleteTransaction(tx.id);
+            void notifyFamilyActivity(ctx.api, ctx.dbUser, { action: "deleted", type: tx.type, amount: tx.amount, category: tx.category, description: tx.description });
             clearReportCache(ctx.dbUser.id);
             const keyboard = new InlineKeyboard().text("↩️ Restore / Восстановить", `tx_restore_${tx.id}`);
             const sign = tx.type === "income" ? "+" : "-";
@@ -271,6 +284,7 @@ export async function handleTextMessage(ctx: AuthContext, textOverride?: string)
               subcategory: t.subcategory,
               description: t.description,
               authorName: t.authorName,
+              date: t.date.toISOString().slice(0, 10),
             })),
             walletAccounts: walletAccounts.map((a) => ({ name: a.name, balance: a.balance })),
             fixedExpenses: fixedExpenses.map((e) => ({ name: e.name, amount: e.amount, category: e.category, dayOfMonth: e.dayOfMonth })),
@@ -438,6 +452,13 @@ async function executeSingleAction(
       category: changes.category ?? undefined,
       description: changes.description !== undefined ? changes.description : undefined,
     });
+    void notifyFamilyActivity(ctx.api, ctx.dbUser, {
+      action: "updated",
+      type: tx.type,
+      amount: changes.amount ?? tx.amount,
+      category: changes.category ?? tx.category,
+      description: changes.description ?? tx.description,
+    });
     clearReportCache(ctx.dbUser.id);
     const updated = { ...tx, ...changes };
     const sign = updated.type === "income" ? "+" : "-";
@@ -457,6 +478,7 @@ async function executeSingleAction(
       return ru ? "Не нашёл такую транзакцию." : "Transaction not found.";
     }
     await softDeleteTransaction(tx.id);
+    void notifyFamilyActivity(ctx.api, ctx.dbUser, { action: "deleted", type: tx.type, amount: tx.amount, category: tx.category, description: tx.description });
     clearReportCache(ctx.dbUser.id);
     const sign = tx.type === "income" ? "+" : "-";
     return ru
@@ -474,7 +496,7 @@ async function executeSingleAction(
       ? (messageDate ?? new Date())
       : new Date(`${result.date}T12:00:00.000Z`);
 
-    await createTransaction({
+    const created = await createTransaction({
       userId: ctx.dbUser.id,
       type: result.type,
       amount: result.amount,
@@ -484,6 +506,13 @@ async function executeSingleAction(
       authorName: ctx.dbUser.firstName,
       date: txDate,
       rawMessage: rawText,
+    });
+    void notifyFamilyActivity(ctx.api, ctx.dbUser, {
+      action: "added",
+      type: created.type,
+      amount: created.amount,
+      category: created.category,
+      description: created.description,
     });
     clearReportCache(ctx.dbUser.id);
 
@@ -522,7 +551,19 @@ async function handleQuery(ctx: AuthContext, query: ParsedQuery, ru = false, tim
   let transactions;
   let periodLabel: string;
 
-  if (query.months && query.months > 1) {
+  if (query.dateFrom && query.dateTo) {
+    const start = new Date(`${query.dateFrom}T00:00:00.000Z`);
+    const end = new Date(`${query.dateTo}T23:59:59.999Z`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+      await ctx.reply(ru ? "Не смог определить даты. Укажи месяц и год, например: «март 2026»." : "I couldn't determine the dates. Try a month and year, for example: March 2026.");
+      return;
+    }
+    transactions = await getTransactionsInRange(queryIds, start, end);
+    periodLabel = `${query.dateFrom} — ${query.dateTo}`;
+  } else if (query.period === "all") {
+    transactions = await getAllTransactions(queryIds);
+    periodLabel = ru ? "вся история" : "all history";
+  } else if (query.months && query.months > 1) {
     transactions = await getLastNMonthsTransactions(queryIds, query.months);
     periodLabel = ru ? `${query.months} мес.` : `${query.months} months`;
   } else if (query.period === "today") {
@@ -575,6 +616,7 @@ async function handleQuery(ctx: AuthContext, query: ParsedQuery, ru = false, tim
   // Get wallet accounts and fixed expenses for context
   const walletAccounts = await getWalletAccounts(queryIds);
   const fixedExpenses = await getFixedExpenses(queryIds);
+  const monthlySummaries = summarizeTransactionsByMonth(filtered);
 
   // Use AI to generate a smart, contextual response
   const reply = await respondToQuery(query.rawMessage, {
@@ -583,16 +625,18 @@ async function handleQuery(ctx: AuthContext, query: ParsedQuery, ru = false, tim
     balance: totalIncome - totalExpenses,
     transactionCount: filtered.length,
     categoryBreakdown,
-    transactions: filtered.map((t) => ({
+    transactions: filtered.slice(0, 150).map((t) => ({
       type: t.type,
       amount: t.amount,
       category: t.category,
       subcategory: t.subcategory,
       description: t.description,
       authorName: t.authorName,
+      date: t.date.toISOString().slice(0, 10),
     })),
     walletAccounts: walletAccounts.map((a) => ({ name: a.name, balance: a.balance })),
     fixedExpenses: fixedExpenses.map((e) => ({ name: e.name, amount: e.amount, category: e.category, dayOfMonth: e.dayOfMonth })),
+    monthlySummaries,
   }, periodLabel, ru, todayLabel);
 
   await ctx.reply(reply, { parse_mode: "Markdown" });

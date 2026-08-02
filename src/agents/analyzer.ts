@@ -32,6 +32,7 @@ interface AnalyzerInput {
   }>;
   fixedExpenses: Array<{ name: string; amount: number; category: string }>;
   monthlyIncome: number;
+  currency?: string;
 }
 
 export async function analyzeFinances(input: AnalyzerInput): Promise<AnalysisResult> {
