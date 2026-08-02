@@ -10,6 +10,7 @@ import {
 import { formatCurrency } from "../../utils/formatting.js";
 import { clearReportCache } from "../commands/report.js";
 import { prisma } from "../../db/prisma.js";
+import { notifyFamilyActivity } from "../../services/familyActivity.js";
 
 /** Check if the Telegram user has access to a transaction (owns it or is in the same family) */
 async function canAccessTransaction(telegramId: number, txUserId: string): Promise<boolean> {
@@ -57,6 +58,8 @@ export async function handleTxDeleteCallback(ctx: Context): Promise<void> {
   }
 
   await softDeleteTransaction(txId);
+  const actor = await prisma.user.findUnique({ where: { telegramId: BigInt(ctx.from!.id) } });
+  if (actor) void notifyFamilyActivity(ctx.api, actor, { action: "deleted", type: tx.type, amount: tx.amount, category: tx.category, description: tx.description });
   clearReportCache(tx.userId);
 
   await ctx.answerCallbackQuery();
@@ -86,6 +89,8 @@ export async function handleTxRestoreCallback(ctx: Context): Promise<void> {
   }
 
   await restoreTransaction(txId);
+  const actor = await prisma.user.findUnique({ where: { telegramId: BigInt(ctx.from!.id) } });
+  if (actor) void notifyFamilyActivity(ctx.api, actor, { action: "restored", type: tx.type, amount: tx.amount, category: tx.category, description: tx.description });
   clearReportCache(tx.userId);
 
   await ctx.answerCallbackQuery();
@@ -207,6 +212,13 @@ export async function processPendingEdit(
   }
 
   await updateTransaction(pending.transactionId, data);
+  void notifyFamilyActivity(ctx.api, ctx.dbUser, {
+    action: "updated",
+    type: tx.type,
+    amount: data.amount ?? tx.amount,
+    category: data.category ?? tx.category,
+    description: data.description ?? tx.description,
+  });
   clearReportCache(tx.userId);
   clearPendingEdit(chatId);
 

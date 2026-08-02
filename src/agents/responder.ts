@@ -37,6 +37,8 @@ Rules:
 - Format for Telegram Markdown: *bold* for amounts, bullet points for lists
 - Keep response under 200 words
 - If the user asks what they spent most/least on, rank categories
+- If the user compares months, use the exact monthly summaries. "Most expensive month" means the month with the highest expenses, not the largest single transaction.
+- Mention the covered date range and number of months when answering an all-history comparison.
 - If the user asks about balance (plus/minus), calculate income - expenses
 - If the user makes a conversational comment (not a question), acknowledge it briefly and helpfully
 - If the user asks about a specific person's spending/income, use authorName to filter
@@ -51,9 +53,10 @@ interface TransactionData {
   balance: number;
   transactionCount: number;
   categoryBreakdown: Array<{ category: string; amount: number }>;
-  transactions?: Array<{ type: string; amount: number; category: string; subcategory: string | null; description: string | null; authorName: string | null }>;
+  transactions?: Array<{ type: string; amount: number; category: string; subcategory: string | null; description: string | null; authorName: string | null; date: string }>;
   walletAccounts?: Array<{ name: string; balance: number }>;
   fixedExpenses?: Array<{ name: string; amount: number; category: string; dayOfMonth: number | null }>;
+  monthlySummaries?: Array<{ month: string; income: number; expenses: number; balance: number; transactionCount: number }>;
 }
 
 export async function respondToQuery(
@@ -81,13 +84,16 @@ Data:
           .map((c) => `${c.category}: $${c.amount.toFixed(2)}`)
           .join(", ")}
 ${data.transactions && data.transactions.length > 0
-          ? `- Transactions detail:\n${data.transactions.map((t) => `  ${t.type} $${t.amount.toFixed(2)} [${t.category}${t.subcategory ? `/${t.subcategory}` : ""}]${t.authorName ? ` by ${t.authorName}` : ""}${t.description ? ` — ${t.description}` : ""}`).join("\n")}`
+          ? `- Transaction detail (may be capped for long histories; monthly summaries above remain complete):\n${data.transactions.map((t) => `  ${t.date} ${t.type} $${t.amount.toFixed(2)} [${t.category}${t.subcategory ? `/${t.subcategory}` : ""}]${t.authorName ? ` by ${t.authorName}` : ""}${t.description ? ` — ${t.description}` : ""}`).join("\n")}`
           : ""}
 ${data.walletAccounts && data.walletAccounts.length > 0
           ? `- Wallet/Accounts:\n${data.walletAccounts.map((a) => `  ${a.name}: $${a.balance.toFixed(2)}`).join("\n")}\n  Total across accounts: $${data.walletAccounts.reduce((s, a) => s + a.balance, 0).toFixed(2)}`
           : ""}
 ${data.fixedExpenses && data.fixedExpenses.length > 0
           ? `- Fixed/Recurring expenses (auto-added every month via /recurring):\n${data.fixedExpenses.map((e) => `  ${e.name}: $${e.amount.toFixed(2)} [${e.category}] on day ${e.dayOfMonth ?? 1}`).join("\n")}\n  Total fixed: $${data.fixedExpenses.reduce((s, e) => s + e.amount, 0).toFixed(2)}/month`
+          : ""}
+${data.monthlySummaries && data.monthlySummaries.length > 0
+          ? `- Exact monthly summaries (authoritative; use these for month comparisons):\n${data.monthlySummaries.map((m) => `  ${m.month}: income $${m.income.toFixed(2)}, expenses $${m.expenses.toFixed(2)}, balance $${m.balance.toFixed(2)}, ${m.transactionCount} transactions`).join("\n")}`
           : ""}
 
 User's question: "${question}"`,

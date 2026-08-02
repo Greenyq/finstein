@@ -18,6 +18,9 @@ export interface ParsedQuery {
   period: "today" | "yesterday" | "current_month" | "last_month" | "all";
   /** Number of months to include (e.g. 2 = current + last month). Defaults to 1. */
   months?: number;
+  /** Explicit inclusive range for named month/year questions. */
+  dateFrom?: string;
+  dateTo?: string;
   queryType: "spending" | "income" | "balance" | "summary";
   rawMessage: string;
 }
@@ -200,6 +203,8 @@ function parseSingleResult(
       category: parsed.category ? String(parsed.category) : null,
       period: (parsed.period as ParsedQuery["period"]) ?? "current_month",
       months: parsed.months ? Number(parsed.months) : undefined,
+      dateFrom: parsed.dateFrom ? String(parsed.dateFrom) : undefined,
+      dateTo: parsed.dateTo ? String(parsed.dateTo) : undefined,
       queryType: (parsed.queryType as ParsedQuery["queryType"]) ?? "summary",
       rawMessage: String(parsed.rawMessage ?? message),
     };

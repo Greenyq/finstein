@@ -93,6 +93,28 @@ export async function getLastNMonthsTransactions(userId: string | string[], mont
   });
 }
 
+/** Get the complete, non-deleted transaction history for a user/family. */
+export async function getAllTransactions(userId: string | string[]) {
+  const userFilter = Array.isArray(userId) ? { in: userId } : userId;
+  return prisma.transaction.findMany({
+    where: { userId: userFilter, ...notDeleted },
+    orderBy: { date: "desc" },
+  });
+}
+
+/** Get transactions in an explicit inclusive date range. */
+export async function getTransactionsInRange(
+  userId: string | string[],
+  start: Date,
+  end: Date,
+) {
+  const userFilter = Array.isArray(userId) ? { in: userId } : userId;
+  return prisma.transaction.findMany({
+    where: { userId: userFilter, date: { gte: start, lte: end }, ...notDeleted },
+    orderBy: { date: "desc" },
+  });
+}
+
 export async function getRecentTransactions(userId: string | string[], limit = 10) {
   const userFilter = Array.isArray(userId) ? { in: userId } : userId;
   return prisma.transaction.findMany({

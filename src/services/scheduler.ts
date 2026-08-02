@@ -11,6 +11,7 @@ import { getFamilyMemberIds } from "./family.js";
 import { getLastNMonthsTransactions } from "./transaction.js";
 import { searchBetterDeals } from "./webSearch.js";
 import type { Bot } from "grammy";
+import { enforceCurrency } from "../utils/currency.js";
 
 export function startScheduler(bot: Bot): void {
   // Monthly report: 1st of each month at 9:00 AM
@@ -151,12 +152,15 @@ export function startScheduler(bot: Bot): void {
 
 async function sendMonthlyReport(
   bot: Bot,
-  user: { id: string; telegramId: bigint; monthlyIncome: number; language: string },
+  user: { id: string; telegramId: bigint; monthlyIncome: number; language: string; currency: string },
 ): Promise<void> {
   const memberIds = await getFamilyMemberIds(user.id);
   const queryIds = memberIds.length > 1 ? memberIds : user.id;
 
-  const comparison = await getComparisonData(queryIds);
+  // The job runs on the 1st: report the last fully completed month, not a few hours of the new month.
+  const now = new Date();
+  const reportMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const comparison = await getComparisonData(queryIds, reportMonth);
 
   if (comparison.currentMonth.transactionCount === 0) return;
 
@@ -172,10 +176,12 @@ async function sendMonthlyReport(
       category: e.category,
     })),
     monthlyIncome: user.monthlyIncome,
+    currency: user.currency,
   });
 
   const lang = user.language === "en" ? "en" : "ru";
-  const advice = await generateAdvice(analysis, lang);
+  const periodLabel = reportMonth.toLocaleString(lang === "ru" ? "ru-RU" : "en-CA", { month: "long", year: "numeric" });
+  const advice = enforceCurrency(await generateAdvice(analysis, lang, user.currency, periodLabel), user.currency);
 
   await bot.api.sendMessage(Number(user.telegramId), advice, {
     parse_mode: "Markdown",
@@ -184,7 +190,7 @@ async function sendMonthlyReport(
 
 async function sendWeeklyPulse(
   bot: Bot,
-  user: { id: string; telegramId: bigint; firstName: string; language: string; timezone: string; monthlyIncome: number },
+  user: { id: string; telegramId: bigint; firstName: string; language: string; timezone: string; monthlyIncome: number; currency: string },
 ): Promise<void> {
   const now = new Date();
   const weekStart = new Date(now);
@@ -194,9 +200,11 @@ async function sendWeeklyPulse(
   const fiveWeeksAgo = new Date(now);
   fiveWeeksAgo.setDate(now.getDate() - 35);
 
+  const memberIds = await getFamilyMemberIds(user.id);
+  const queryIds = memberIds.length > 1 ? memberIds : [user.id];
   const allTx = await prisma.transaction.findMany({
     where: {
-      userId: user.id,
+      userId: { in: queryIds },
       type: "expense",
       date: { gte: fiveWeeksAgo },
       deletedAt: null,
@@ -211,6 +219,9 @@ async function sendWeeklyPulse(
 
   const weekExpenses = thisWeekTx.reduce((sum, t) => sum + t.amount, 0);
   const avgWeeklyExpenses = prevTx.length > 0 ? prevTx.reduce((sum, t) => sum + t.amount, 0) / 4 : weekExpenses;
+  const overallPctChange = prevTx.length > 0 && avgWeeklyExpenses > 0
+    ? Math.round(((weekExpenses - avgWeeklyExpenses) / avgWeeklyExpenses) * 100)
+    : null;
 
   // Per-category breakdown for this week and avg
   const catMapThis = new Map<string, number>();
@@ -231,18 +242,18 @@ async function sendWeeklyPulse(
 
   const lang = user.language === "en" ? "en" : "ru";
   const weekIncome = await prisma.transaction
-    .findMany({ where: { userId: user.id, type: "income", date: { gte: weekStart }, deletedAt: null } })
+    .findMany({ where: { userId: { in: queryIds }, type: "income", date: { gte: weekStart }, deletedAt: null } })
     .then((tx) => tx.reduce((s, t) => s + t.amount, 0));
 
   // Gather recurring/fixed expenses for savings tips
   const fixedExpenses = await prisma.fixedExpense.findMany({
-    where: { userId: user.id, isActive: true },
+    where: { userId: { in: queryIds }, isActive: true },
     select: { name: true, amount: true, category: true },
   });
 
   // Gather budget limits for context
   const budgetLimits = await prisma.budgetLimit.findMany({
-    where: { userId: user.id },
+    where: { userId: { in: queryIds } },
     select: { category: true, monthlyLimit: true },
   });
 
@@ -276,6 +287,8 @@ async function sendWeeklyPulse(
     weekExpenses,
     weekIncome,
     monthlyIncome: user.monthlyIncome,
+    currency: user.currency,
+    overallPctChange,
     avgWeeklyExpenses,
     categoryBreakdown,
     weekTransactions,
@@ -288,12 +301,12 @@ async function sendWeeklyPulse(
     lang,
   });
 
-  await bot.api.sendMessage(Number(user.telegramId), message, { parse_mode: "Markdown" });
+  await bot.api.sendMessage(Number(user.telegramId), enforceCurrency(message, user.currency), { parse_mode: "Markdown" });
 }
 
 async function sendMemoryComparison(
   bot: Bot,
-  user: { id: string; telegramId: bigint; firstName: string; language: string },
+  user: { id: string; telegramId: bigint; firstName: string; language: string; currency: string },
 ): Promise<void> {
   // Need 14+ months of data for year comparison, else 4+ months for 3-month comparison
   const fourteenMonthsAgo = new Date();
@@ -369,12 +382,12 @@ async function sendMemoryComparison(
     lang,
   });
 
-  await bot.api.sendMessage(Number(user.telegramId), message, { parse_mode: "Markdown" });
+  await bot.api.sendMessage(Number(user.telegramId), enforceCurrency(message, user.currency), { parse_mode: "Markdown" });
 }
 
 async function sendSavingsProjection(
   bot: Bot,
-  user: { id: string; telegramId: bigint; firstName: string; language: string; monthlyIncome: number },
+  user: { id: string; telegramId: bigint; firstName: string; language: string; monthlyIncome: number; currency: string },
 ): Promise<void> {
   const memberIds = await getFamilyMemberIds(user.id);
   const queryIds = memberIds.length > 1 ? memberIds : user.id;
@@ -414,12 +427,12 @@ async function sendSavingsProjection(
     lang,
   });
 
-  await bot.api.sendMessage(Number(user.telegramId), message, { parse_mode: "Markdown" });
+  await bot.api.sendMessage(Number(user.telegramId), enforceCurrency(message, user.currency), { parse_mode: "Markdown" });
 }
 
 async function checkAndSendMilestones(
   bot: Bot,
-  user: { id: string; telegramId: bigint; firstName: string; language: string; milestonesCelebrated: string },
+  user: { id: string; telegramId: bigint; firstName: string; language: string; milestonesCelebrated: string; currency: string },
 ): Promise<void> {
   const memberIds = await getFamilyMemberIds(user.id);
   const queryIds = memberIds.length > 1 ? memberIds : user.id;
@@ -523,7 +536,7 @@ async function checkAndSendMilestones(
         lang,
       });
 
-      await bot.api.sendMessage(Number(user.telegramId), message, { parse_mode: "Markdown" });
+      await bot.api.sendMessage(Number(user.telegramId), enforceCurrency(message, user.currency), { parse_mode: "Markdown" });
     } catch (err) {
       console.error(`Milestone message failed for ${milestoneKey}:`, err);
     }

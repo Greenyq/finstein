@@ -6,6 +6,8 @@ export interface WeeklyPulseInput {
   weekExpenses: number;
   weekIncome: number;
   monthlyIncome: number;
+  currency: string;
+  overallPctChange: number | null;
   avgWeeklyExpenses: number;
   categoryBreakdown: Array<{
     category: string;
